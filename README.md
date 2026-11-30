@@ -23,5 +23,5 @@ To run the frontend locally:
 All detailed documentation, including Chapter 1 (Introduction), can be found in the **docs/** folder.
 
 ## 👨‍💻 Developers
-- **Malik Usama**
 - **Muhammad Anees**
+- **Malik Usama**
