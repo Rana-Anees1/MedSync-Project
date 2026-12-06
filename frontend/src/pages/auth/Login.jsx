@@ -10,7 +10,7 @@ export default function Login() {
   const submit = (e) => {
     e.preventDefault();
     
-    
+    // Fake Login Logic (UI Testing ke liye)
     if (!form.email || !form.password) {
       alert('Please enter email and password.');
       return;
@@ -18,7 +18,7 @@ export default function Login() {
 
     alert('Login Successful!');
     
-   
+    
     if (form.email.includes('admin')) {
       navigate('/admin'); 
     } else {
