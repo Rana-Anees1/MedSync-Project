@@ -6,7 +6,8 @@ export default function AdminHome() {
     <>
       {/* Hero Banner */}
       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', background: 'white', padding: '24px', display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '24px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-  
+        
+        
         <img src={IMAGES.hospitalBuilding} alt="Hospital" style={{ width: '120px', height: '80px', objectFit: 'cover', borderRadius: '12px' }} />
         
         <div>
