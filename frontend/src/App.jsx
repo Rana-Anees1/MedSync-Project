@@ -10,6 +10,13 @@ import ComingSoon from './pages/common/ComingSoon';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import StaffDashboard from './pages/staff/StaffDashboard';
+import ReadinessBoard from './pages/staff/ReadinessBoard';
+import CaseDetail from './pages/staff/CaseDetail';
+import NewCase from './pages/staff/NewCase';
+import TriageQueue from './pages/staff/TriageQueue';
+import Patients from './pages/staff/Patients';
+import PatientDetail from './pages/staff/PatientDetail';
+import Analytics from './pages/common/Analytics';
 import Notifications from './pages/common/Notifications';
 import NotFound from './pages/common/NotFound';
 
@@ -39,12 +46,12 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<Navigate to={homeFor(user.role)} replace />} />
           <Route path="dashboard" element={P(STAFF, <StaffDashboard />)} />
-          <Route path="board" element={P(STAFF, <ComingSoon />)} />
-          <Route path="cases/new" element={P(['surgeon', 'coordinator'], <ComingSoon />)} />
-          <Route path="cases/:id" element={P([...STAFF, 'admin'], <ComingSoon />)} />
-          <Route path="patients" element={P(STAFF, <ComingSoon />)} />
-          <Route path="patients/:id" element={P(STAFF, <ComingSoon />)} />
-          <Route path="triage" element={P(['surgeon'], <ComingSoon />)} />
+          <Route path="board" element={P(STAFF, <ReadinessBoard />)} />
+          <Route path="cases/new" element={P(['surgeon', 'coordinator'], <NewCase />)} />
+          <Route path="cases/:id" element={P([...STAFF, 'admin'], <CaseDetail />)} />
+          <Route path="patients" element={P(STAFF, <Patients />)} />
+          <Route path="patients/:id" element={P(STAFF, <PatientDetail />)} />
+          <Route path="triage" element={P(['surgeon'], <TriageQueue />)} />
           <Route path="assessments" element={P(['anaesthetist'], <ComingSoon />)} />
           <Route path="tasks" element={P(['coordinator'], <ComingSoon />)} />
           <Route path="my" element={P(['patient'], <ComingSoon />)} />
@@ -54,7 +61,7 @@ export default function App() {
           <Route path="admin/templates" element={P(['admin'], <ComingSoon />)} />
           <Route path="admin/rules" element={P(['admin'], <ComingSoon />)} />
           <Route path="admin/audit" element={P(['admin'], <ComingSoon />)} />
-          <Route path="analytics" element={P([...STAFF, 'admin'], <ComingSoon />)} />
+          <Route path="analytics" element={P([...STAFF, 'admin'], <Analytics />)} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="*" element={<NotFound />} />
         </Route>
