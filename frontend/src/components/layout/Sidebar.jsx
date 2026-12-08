@@ -1,19 +1,17 @@
 import { NavLink } from 'react-router-dom';
-import { LogOut, X, LayoutDashboard, Users, FileStack, SlidersHorizontal, ScrollText, BarChart3, Bell } from 'lucide-react';
+import { LogOut, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { NAV } from '../../config/navigation';
+import { HOSPITAL, ROLE_LABELS } from '../../config/constants';
+import { useMyNotifications } from '../../context/hooks';
+import Avatar from '../ui/Avatar';
 import Logo from './Logo';
-import { HOSPITAL } from '../../config/constants';
-
-const NAV = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard },
-  { to: '/admin/users', label: 'Users & roles', icon: Users },
-  { to: '/admin/templates', label: 'Procedure templates', icon: FileStack },
-  { to: '/admin/rules', label: 'Reminder & alert rules', icon: SlidersHorizontal },
-  { to: '/admin/audit', label: 'Audit log', icon: ScrollText },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { to: '/notifications', label: 'Notifications', icon: Bell },
-];
 
 export default function Sidebar({ onClose }) {
+  const { user, logout } = useAuth();
+  const unread = useMyNotifications().filter((n) => !n.read).length;
+  const items = NAV[user.role] || [];
+
   return (
     <aside className="sidebar" aria-label="Main navigation">
       <div className="sidebar__brand">
@@ -24,21 +22,21 @@ export default function Sidebar({ onClose }) {
       </div>
       <p className="sidebar__org">{HOSPITAL.department}</p>
       <nav className="sidebar__nav">
-        {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === '/admin'} className={({ isActive }) => `navlink ${isActive ? 'navlink--active' : ''}`}>
+        {items.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === '/my' || to === '/admin'} className={({ isActive }) => `navlink ${isActive ? 'navlink--active' : ''}`}>
             <Icon size={18} aria-hidden />
             <span>{label}</span>
+            {to === '/notifications' && unread > 0 && <span className="navlink__badge">{unread}</span>}
           </NavLink>
         ))}
       </nav>
-      
-      <div style={{ marginTop: 'auto', padding: '16px', background: '#f8fafc', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#0a6cf0', color: 'white', display: 'grid', placeItems: 'center', fontWeight: 'bold' }}>A</div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <strong style={{ fontSize: '14px', color: '#0f172a' }}>Anbia</strong>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>System Administrator</span>
+      <div className="sidebar__user">
+        <Avatar name={user.name} size={34} tone="light" />
+        <div className="sidebar__who">
+          <strong>{user.name}</strong>
+          <span>{ROLE_LABELS[user.role]}</span>
         </div>
-        <button className="icon-btn" onClick={() => window.location.href = '/login'} aria-label="Sign out" style={{ marginLeft: 'auto', color: '#ef4444' }}>
+        <button className="icon-btn icon-btn--light" onClick={logout} aria-label="Sign out" title="Sign out">
           <LogOut size={18} />
         </button>
       </div>

@@ -1,41 +1,64 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from './context/AuthContext';
+import { StoreProvider } from './context/StoreContext';
+import { homeFor } from './config/navigation';
+import AppLayout from './components/layout/AppLayout';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import LoadingState from './components/ui/LoadingState';
+
+import ComingSoon from './pages/common/ComingSoon';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
-import AdminHome from './pages/admin/AdminHome';
-import AppLayout from './components/layout/AppLayout';
+import StaffDashboard from './pages/staff/StaffDashboard';
+import Notifications from './pages/common/Notifications';
+import NotFound from './pages/common/NotFound';
 
-import UsersPage from './pages/admin/UsersPage';
-import TemplatesPage from './pages/admin/TemplatesPage';
-import RulesPage from './pages/admin/RulesPage';
-import AuditPage from './pages/admin/AuditPage';
+const STAFF = ['surgeon', 'anaesthetist', 'coordinator'];
+const P = (roles, el) => <ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
 
-
-const DummyPage = ({ title }) => (
-  <div style={{ padding: '40px', textAlign: 'center' }}>
-    <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#0f172a' }}>{title}</h1>
-    <p style={{ color: '#64748b' }}>This page will be built in the next step.</p>
-  </div>
-);
-
+/** Temporary version: pages of roles not pushed yet show ComingSoon. */
 export default function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<Register />} />
-      
-     
-      <Route element={<AppLayout />}>
-        <Route path="/admin" element={<AdminHome />} />
-         <Route path="/admin/users" element={<UsersPage />} />
-        <Route path="/admin/templates" element={<TemplatesPage />} />
-        <Route path="/admin/rules" element={<RulesPage />} />
-        <Route path="/admin/audit" element={<AuditPage />} />
-        <Route path="/analytics" element={<DummyPage title="Analytics" />} />
-        <Route path="/notifications" element={<DummyPage title="Notifications" />} />
-      </Route>
+  const { user, checking } = useAuth();
+  if (checking) return <LoadingState fullPage label="Checking your session…" />;
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Register />} />
+        <Route path="*" element={<ProtectedRoute><div /></ProtectedRoute>} />
+      </Routes>
+    );
+  }
+
+  return (
+    <StoreProvider>
+      <Routes>
+        <Route path="/login" element={<Navigate to={homeFor(user.role)} replace />} />
+        <Route path="/signup" element={<Navigate to={homeFor(user.role)} replace />} />
+        <Route element={<AppLayout />}>
+          <Route index element={<Navigate to={homeFor(user.role)} replace />} />
+          <Route path="dashboard" element={P(STAFF, <StaffDashboard />)} />
+          <Route path="board" element={P(STAFF, <ComingSoon />)} />
+          <Route path="cases/new" element={P(['surgeon', 'coordinator'], <ComingSoon />)} />
+          <Route path="cases/:id" element={P([...STAFF, 'admin'], <ComingSoon />)} />
+          <Route path="patients" element={P(STAFF, <ComingSoon />)} />
+          <Route path="patients/:id" element={P(STAFF, <ComingSoon />)} />
+          <Route path="triage" element={P(['surgeon'], <ComingSoon />)} />
+          <Route path="assessments" element={P(['anaesthetist'], <ComingSoon />)} />
+          <Route path="tasks" element={P(['coordinator'], <ComingSoon />)} />
+          <Route path="my" element={P(['patient'], <ComingSoon />)} />
+          <Route path="my/checkin" element={P(['patient'], <ComingSoon />)} />
+          <Route path="admin" element={P(['admin'], <ComingSoon />)} />
+          <Route path="admin/users" element={P(['admin'], <ComingSoon />)} />
+          <Route path="admin/templates" element={P(['admin'], <ComingSoon />)} />
+          <Route path="admin/rules" element={P(['admin'], <ComingSoon />)} />
+          <Route path="admin/audit" element={P(['admin'], <ComingSoon />)} />
+          <Route path="analytics" element={P([...STAFF, 'admin'], <ComingSoon />)} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </StoreProvider>
   );
 }

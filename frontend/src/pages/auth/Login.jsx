@@ -1,100 +1,67 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { LogIn, Eye, EyeOff, Activity } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LogIn, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { homeFor } from '../../config/navigation';
+import AuthLayout from '../../components/auth/AuthLayout';
+import { Field, Input, Button } from '../../components/ui';
+
+const DEMO = [
+  ['Surgeon', 'surgeon@medsync.demo'], ['Anaesthetist', 'anaesthetist@medsync.demo'], ['Nurse / Pre-op Coordinator', 'nurse@medsync.demo'],
+  ['Patient (preparing)', 'patient@medsync.demo'], ['Patient (recovering)', 'recovery@medsync.demo'], ['Administrator', 'admin@medsync.demo'],
+];
 
 export default function Login() {
+  const { login, sessionMessage } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    
-    // Fake Login Logic (UI Testing ke liye)
-    if (!form.email || !form.password) {
-      alert('Please enter email and password.');
-      return;
-    }
-
-    alert('Login Successful!');
-    
-    
-    if (form.email.includes('admin')) {
-      navigate('/admin'); 
-    } else {
-      navigate('/dashboard'); 
+    if (!form.email.trim() || !form.password) return setError('Enter your e-mail and password.');
+    setBusy(true); setError('');
+    try {
+      const user = await login(form.email.trim(), form.password);
+      const from = location.state?.from;
+      navigate(from && from !== '/login' ? from : homeFor(user.role), { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-left">
-        <div className="auth-left-overlay" />
-        <div className="auth-logo"><Activity size={20} /> MedSync</div>
-        <div className="auth-caption">
-          <span className="auth-badge">Hospital surgical care</span>
-          <h1>One place for every elective<br/>surgical patient</h1>
-          <p>MedSync follows each patient from the decision to operate until recovery at home.</p>
-        </div>
-      </div>
-
-      <div className="auth-right">
-        <div className="auth-box">
-          <h2 className="auth-title">Sign in</h2>
-          <p className="auth-subtitle">Welcome back. Sign in to continue to MedSync.</p>
-          
-          <div className="auth-tab-container">
-            <button type="button" className="auth-tab">Staff Login</button>
-          </div>
-
-          <form onSubmit={submit} className="auth-form">
+    <AuthLayout>
+      <h1 className="auth__title">Sign in</h1>
+      <p className="muted">Welcome back. Sign in to continue to MedSync.</p>
+      {(sessionMessage || location.state?.registered) && <p className="callout" role="status">{location.state?.registered || sessionMessage}</p>}
+      <form className="auth__form" onSubmit={submit} noValidate>
+        <Field label="E-mail address">{(id) => <Input id={id} type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}</Field>
+        <Field label="Password" error={error}>
+          {(id) => (
             <div className="input-group">
-              <label>E-mail address</label>
-              <input 
-                type="email" 
-                value={form.email} 
-                onChange={(e) => setForm({ ...form, email: e.target.value })} 
-                placeholder="admin@medsync.demo" 
-                required 
-              />
+              <Input id={id} type={show ? 'text' : 'password'} autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <button type="button" className="icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
             </div>
-            
-            <div className="input-group password-group">
-              <label>Password</label>
-              <input 
-                type={show ? 'text' : 'password'} 
-                value={form.password} 
-                onChange={(e) => setForm({ ...form, password: e.target.value })} 
-                placeholder="••••••••" 
-                required 
-              />
-              <button type="button" onClick={() => setShow(!show)} className="password-toggle">
-                {show ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-
-            <button type="submit" className="btn-submit">
-              <LogIn size={20} /> Sign in
-            </button>
-          </form>
-
-          <p className="switch-text">
-            New to MedSync? <Link to="/signup">Create an account</Link>
-          </p>
-
-          <div className="demo-accounts">
-            <p className="demo-title">Demo accounts</p>
-            <p className="demo-subtitle">Click to autofill Admin. Password: <b>Demo@1234</b></p>
-            <button 
-              type="button" 
-              onClick={() => setForm({ email: 'admin@medsync.demo', password: 'Demo@1234' })} 
-              className="demo-btn"
-            >
-              Admin <span>admin@medsync.demo</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+          )}
+        </Field>
+        <Button type="submit" size="lg" icon={LogIn} disabled={busy} className="btn--block">{busy ? 'Signing in…' : 'Sign in'}</Button>
+      </form>
+      <p className="auth__switch">New to MedSync? <Link to="/signup" className="link">Create an account</Link></p>
+      <details className="demo-box">
+        <summary>Demo accounts</summary>
+        <p className="small muted">Work in demo mode (no backend needed) and with the backend demo data. Password for all: <b>Demo@1234</b></p>
+        <ul>
+          {DEMO.map(([label, email]) => (
+            <li key={email}><button type="button" className="link-btn" onClick={() => setForm({ email, password: 'Demo@1234' })}>{label}</button><span className="muted small">{email}</span></li>
+          ))}
+        </ul>
+      </details>
+    </AuthLayout>
   );
 }
