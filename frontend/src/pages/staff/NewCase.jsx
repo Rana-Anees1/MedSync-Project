@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, ChevronDown, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useActions, useLookup } from '../../context/hooks';
@@ -10,8 +10,105 @@ import { addDays, formatDate } from '../../utils/date';
 import { COMORBIDITIES, OWNER_LABELS } from '../../config/constants';
 import { PageHeader, Panel, Field, Input, Select, Check, Button, Tabs, EmptyState } from '../../components/ui';
 
-const EMPTY_PATIENT = { name: '', age: '', gender: 'Female', phone: '', city: '', language: 'ur', attendant: '', bmi: '', comorbidities: [], smoker: false };
+const EMPTY_PATIENT = { 
+  name: '', 
+  age: '', 
+  gender: 'Female', 
+  phone: '', 
+  city: '', 
+  language: 'ur', 
+  attendant: '', 
+  bmi: '', 
+  comorbidities: [], 
+  smoker: false 
+};
 
+/* ---------- Conditions Dropdown Component ---------- */
+function ConditionsDropdown({ value, smoker, onChange, onSmokerChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  // Close the dropdown if the user clicks outside of it
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // Toggle a comorbidity in the array
+  const toggle = (cond) => {
+    onChange(value.includes(cond) ? value.filter((x) => x !== cond) : [...value, cond]);
+  };
+
+  // Calculate total selected items (comorbidities + smoker)
+  const totalSelected = value.length + (smoker ? 1 : 0);
+  const label = totalSelected === 0 ? 'No conditions selected' : `${totalSelected} selected`;
+
+  return (
+    <div className="dropdown-wrapper">
+      <div className="dropdown" ref={ref}>
+        {/* Dropdown Trigger Button */}
+        <button
+          type="button"
+          className="dropdown__trigger"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+        >
+          <span className={totalSelected ? '' : 'dropdown__placeholder'}>{label}</span>
+          <ChevronDown size={16} className={`dropdown__icon${open ? ' dropdown__icon--open' : ''}`} />
+        </button>
+        
+        {/* Dropdown Menu */}
+        {open && (
+          <div className="dropdown__menu">
+            {COMORBIDITIES.map((cnd) => (
+              <Check
+                key={cnd}
+                label={cnd}
+                checked={value.includes(cnd)}
+                onChange={() => toggle(cnd)}
+              />
+            ))}
+            {/* Divider */}
+            <div style={{ height: '1px', background: 'var(--line)', margin: '4px 0' }} />
+            {/* Smoker Checkbox inside the dropdown */}
+            <Check
+              label="Smoker"
+              checked={smoker}
+              onChange={(e) => onSmokerChange(e.target.checked)}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Selected Tags/Chips displayed below the dropdown */}
+      {totalSelected > 0 && (
+        <div className="selected-chips">
+          {value.map((cond) => (
+            <span key={cond} className="chip">
+              {cond}
+              <button type="button" onClick={() => toggle(cond)} aria-label="Remove">
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+          {smoker && (
+            <span className="chip">
+              Smoker
+              <button type="button" onClick={() => onSmokerChange(false)} aria-label="Remove">
+                <X size={12} />
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Main Component ---------- */
 export default function NewCase() {
   const { state } = useStore();
   const { user } = useAuth();
@@ -29,21 +126,25 @@ export default function NewCase() {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
+  // Filter out patients who already have an open case
   const openCase = new Set(state.cases.filter((c) => !['RECOVERED', 'CANCELLED'].includes(c.status)).map((c) => c.patientId));
   const patientOptions = state.patients.filter((p) => !openCase.has(p.id)).map((p) => ({ value: p.id, label: `${p.name} · ${p.mrn} · ${p.age} y` }));
 
+  // Determine the active patient object based on the selected mode
   const patient = mode === 'existing'
     ? state.patients.find((p) => p.id === patientId)
     : { ...np, age: Number(np.age) || 0, bmi: Number(np.bmi) || 0 };
+  
   const template = state.templates.find((t) => t.id === templateId);
 
+  // Generate the readiness plan preview dynamically
   const plan = useMemo(
     () => (patient && template ? generatePlan({ template, patient, surgeryDate, today, rules: state.rules }) : []),
     [patient, template, surgeryDate, today, state.rules]
   );
 
+  // Helper function to update patient text inputs
   const setP = (k) => (e) => setNp((p) => ({ ...p, [k]: e.target.value }));
-  const toggleCond = (cond) => setNp((p) => ({ ...p, comorbidities: p.comorbidities.includes(cond) ? p.comorbidities.filter((x) => x !== cond) : [...p.comorbidities, cond] }));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -55,17 +156,23 @@ export default function NewCase() {
       if (!/^03\d{2}-?\d{7}$/.test(np.phone.trim())) err.phone = 'Use a mobile number like 0300-1234567';
     }
     if (surgeryDate < addDays(today, 3)) err.date = 'Allow at least 3 days for preparation';
+    
     setErrors(err);
     if (Object.keys(err).length) return;
 
     setBusy(true);
     let pid = patientId;
+    
+    // Create a new patient if in 'new' mode
     if (mode === 'new') {
       const created = await actions.createPatient({ ...np, name: np.name.trim(), age: Number(np.age), bmi: Number(np.bmi) || undefined });
       pid = created?.id;
     }
+    
+    // Create the case
     const id = pid ? await actions.createCase({ patientId: pid, procedureTypeId: templateId, surgeryDate, surgeonId }) : null;
     setBusy(false);
+    
     if (!id) return;
     toast(`Listed for surgery. A readiness plan with ${plan.length} items was created and the team was notified.`);
     navigate(`/cases/${id}`);
@@ -92,13 +199,18 @@ export default function NewCase() {
                 <Field label="Attendant">{(id) => <Input id={id} value={np.attendant} onChange={setP('attendant')} placeholder="Name (relation)" />}</Field>
                 <Field label="App language">{(id) => <Select id={id} value={np.language} onChange={setP('language')} options={[{ value: 'ur', label: 'Urdu' }, { value: 'en', label: 'English' }]} />}</Field>
                 <Field label="BMI">{(id) => <Input id={id} type="number" step="0.1" value={np.bmi} onChange={setP('bmi')} />}</Field>
-                <div className="field span-2">
-                  <span className="field__label">Conditions</span>
-                  <div className="checks">
-                    {COMORBIDITIES.map((cnd) => <Check key={cnd} label={cnd} checked={np.comorbidities.includes(cnd)} onChange={() => toggleCond(cnd)} />)}
-                    <Check label="Smoker" checked={np.smoker} onChange={(e) => setNp((p) => ({ ...p, smoker: e.target.checked }))} />
-                  </div>
-                </div>
+                
+                {/* Conditions Dropdown Field */}
+                <Field label="Conditions" className="span-2">
+                  {() => (
+                    <ConditionsDropdown
+                      value={np.comorbidities}
+                      smoker={np.smoker}
+                      onChange={(comorbidities) => setNp((p) => ({ ...p, comorbidities }))}
+                      onSmokerChange={(smoker) => setNp((p) => ({ ...p, smoker }))}
+                    />
+                  )}
+                </Field>
               </div>
             )}
           </Panel>
