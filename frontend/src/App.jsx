@@ -15,6 +15,7 @@ import CaseDetail from './pages/staff/CaseDetail';
 import NewCase from './pages/staff/NewCase';
 import TriageQueue from './pages/staff/TriageQueue';
 import AssessmentQueue from './pages/staff/AssessmentQueue';
+import ReadinessTasks from './pages/staff/ReadinessTasks';
 import Patients from './pages/staff/Patients';
 import PatientDetail from './pages/staff/PatientDetail';
 import Analytics from './pages/common/Analytics';
@@ -54,7 +55,7 @@ export default function App() {
           <Route path="patients/:id" element={P(STAFF, <PatientDetail />)} />
           <Route path="triage" element={P(['surgeon'], <TriageQueue />)} />
           <Route path="assessments" element={P(['anaesthetist'], <AssessmentQueue />)} />
-          <Route path="tasks" element={P(['coordinator'], <ComingSoon />)} />
+          <Route path="tasks" element={P(['coordinator'], <ReadinessTasks />)} />
           <Route path="my" element={P(['patient'], <ComingSoon />)} />
           <Route path="my/checkin" element={P(['patient'], <ComingSoon />)} />
           <Route path="admin" element={P(['admin'], <ComingSoon />)} />
