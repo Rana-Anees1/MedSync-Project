@@ -1,84 +1,85 @@
 import { useState } from 'react';
-import { FileText } from 'lucide-react';
+import { Plus, Trash2, Save } from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import { useActions } from '../../context/hooks';
+import { useToast } from '../../context/ToastContext';
+import { OWNER_LABELS } from '../../config/constants';
+import { PageHeader, Panel, Button, Input, Select, Field } from '../../components/ui';
 
-const TEMPLATES = [
-  { id: 1, name: 'Laparoscopic cholecystectomy', items: 9, duration: 75 },
-  { id: 2, name: 'Inguinal hernia repair (open mesh)', items: 7, duration: 60 },
-  { id: 3, name: 'Total thyroidectomy', items: 9, duration: 120 },
-  { id: 4, name: 'Laparoscopic interval appendicectomy', items: 5, duration: 60 },
-  { id: 5, name: 'Excision of pilonidal sinus', items: 5, duration: 45 },
-];
+const ownerOptions = Object.entries(OWNER_LABELS).map(([value, label]) => ({ value, label }));
 
 export default function TemplatesPage() {
-  const [selected, setSelected] = useState(TEMPLATES[0]);
+  const { state } = useStore();
+  const actions = useActions();
+  const { toast } = useToast();
+  const [selected, setSelected] = useState(state.templates[0]?.id);
+  const [draft, setDraft] = useState(() => (state.templates[0] ? structuredClone(state.templates[0]) : null));
 
+  const pick = (id) => {
+    setSelected(id);
+    setDraft(structuredClone(state.templates.find((t) => t.id === id)));
+  };
+  const setItem = (i, k, v) => setDraft((d) => ({ ...d, items: d.items.map((it, j) => (j === i ? { ...it, [k]: v, ...(k === 'owner' ? { patientTask: v === 'patient' } : {}) } : it)) }));
+  const addItem = () =>
+    setDraft((d) => ({ ...d, items: [...d.items, { key: `custom_${Date.now()}`, title: 'New readiness item', titleUr: '', owner: 'patient', offsetDays: 3, mandatory: true, patientTask: true, dayOf: false, category: 'investigation', priority: 'medium', description: '' }] }));
+  const removeItem = (i) => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }));
+  const save = () => {
+    actions.saveTemplate(draft).then((ok) => ok && toast(`Template saved. New cases for ${draft.name} will use it.`));
+  };
+
+  if (!draft) return <PageHeader title="Procedure templates">No procedure templates exist yet. Run the seed script or create templates through the API.</PageHeader>;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      
-      {/* Header */}
-      <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0, color: '#0f172a' }}>Procedure Templates</h1>
-        <p style={{ color: '#64748b', marginTop: '4px', margin: 0 }}>Clinicians define what "ready" means for each operation.</p>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '24px' }}>
-        
-        {/* Left Side: Templates List */}
-        <div style={{ background: 'white', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', padding: '16px' }}>
-          <h2 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#0f172a' }}>Procedures</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {TEMPLATES.map(t => (
-              <button 
-                key={t.id}
-                onClick={() => setSelected(t)}
-                style={{ 
-                  display: 'flex', flexDirection: 'column', alignItems: 'flex-start', padding: '12px 16px', 
-                  background: selected.id === t.id ? '#eff6ff' : 'transparent',
-                  border: '1px solid', borderColor: selected.id === t.id ? '#bfdbfe' : 'transparent',
-                  borderRadius: '8px', cursor: 'pointer', textAlign: 'left'
-                }}
-              >
-                <strong style={{ color: selected.id === t.id ? '#0a6cf0' : '#0f172a', fontSize: '14px' }}>{t.name}</strong>
-                <span style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>{t.items} items · {t.duration} min</span>
-              </button>
+    <>
+      <PageHeader title="Procedure templates">Clinicians define what "ready" means for each operation. MedSync turns it into a plan with owners and deadlines.</PageHeader>
+      <div className="grid grid--sidebar">
+        <Panel title="Procedures" flush>
+          <ul className="picker">
+            {state.templates.map((t) => (
+              <li key={t.id}>
+                <button className={`picker__item ${selected === t.id ? 'is-on' : ''}`} onClick={() => pick(t.id)}>
+                  <strong>{t.name}</strong>
+                  <span>{t.items.length} items · {t.durationMin} min</span>
+                </button>
+              </li>
             ))}
-          </div>
-        </div>
-
-        {/* Right Side: Template Details */}
-        <div style={{ background: 'white', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', padding: '24px' }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0, color: '#0f172a' }}>{selected.name}</h2>
-          <p style={{ color: '#64748b', marginTop: '4px', marginBottom: '24px' }}>Typical duration: {selected.duration} minutes</p>
-          
-          <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', flex: 1, border: '1px solid #e2e8f0' }}>
-              <span style={{ fontSize: '24px', fontWeight: 'bold', color: '#0a6cf0' }}>{selected.items}</span>
-              <p style={{ margin: 0, fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Readiness Items</p>
-            </div>
-            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', flex: 1, border: '1px solid #e2e8f0' }}>
-              <span style={{ fontSize: '24px', fontWeight: 'bold', color: '#16a34a' }}>Yes</span>
-              <p style={{ margin: 0, fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Active</p>
-            </div>
-          </div>
-
-          <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#0f172a' }}>Readiness Plan</h3>
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <li style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px' }}>
-              <FileText size={18} color="#0a6cf0" /> <span>Complete blood count (CBC)</span>
-            </li>
-            <li style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px' }}>
-              <FileText size={18} color="#0a6cf0" /> <span>Liver function tests (LFT)</span>
-            </li>
-            <li style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px' }}>
-              <FileText size={18} color="#0a6cf0" /> <span>Pre-anaesthesia assessment</span>
-            </li>
-            <li style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', background: '#f8fafc', borderRadius: '8px', color: '#64748b', fontStyle: 'italic' }}>
-              ...and {selected.items - 3} more items
-            </li>
           </ul>
+        </Panel>
+        <div className="stack">
+          <Panel title={draft.name} actions={<Button icon={Save} onClick={save}>Save template</Button>}>
+            <div className="form-grid">
+              <Field label="Procedure name" className="span-2">{(id) => <Input id={id} value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />}</Field>
+              <Field label="Typical duration (min)">{(id) => <Input id={id} type="number" value={draft.durationMin} onChange={(e) => setDraft((d) => ({ ...d, durationMin: Number(e.target.value) }))} />}</Field>
+            </div>
+          </Panel>
+          <Panel title="Readiness items" subtitle="Deadline = surgery date minus days before" actions={<Button variant="secondary" icon={Plus} onClick={addItem}>Add item</Button>} flush>
+            <div className="table-wrap">
+              <table className="table table--edit">
+                <thead><tr><th>Item</th><th>Priority</th><th>Responsible</th><th>Days before</th><th>Required</th><th>Day of surgery</th><th><span className="sr-only">Remove</span></th></tr></thead>
+                <tbody>
+                  {draft.items.map((it, i) => (
+                    <tr key={it.key}>
+                      <td><Input aria-label="Item title" style={{ minWidth: 240 }} value={it.title} onChange={(e) => setItem(i, 'title', e.target.value)} /></td>
+                      <td><Select aria-label="Priority" value={it.priority || 'medium'} onChange={(e) => setItem(i, 'priority', e.target.value)} options={['high', 'medium', 'low']} /></td>
+                      <td><Select aria-label="Responsible" value={it.owner} onChange={(e) => setItem(i, 'owner', e.target.value)} options={ownerOptions} /></td>
+                      <td><Input aria-label="Days before surgery" type="number" min="0" value={it.offsetDays} onChange={(e) => setItem(i, 'offsetDays', Number(e.target.value))} style={{ width: 80 }} /></td>
+                      <td><input type="checkbox" aria-label="Required" checked={it.mandatory} onChange={(e) => setItem(i, 'mandatory', e.target.checked)} /></td>
+                      <td><input type="checkbox" aria-label="Day of surgery" checked={it.dayOf} onChange={(e) => setItem(i, 'dayOf', e.target.checked)} /></td>
+                      <td><button className="icon-btn" onClick={() => removeItem(i)} aria-label={`Remove ${it.title}`}><Trash2 size={16} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+          <Panel title="Condition-based items" subtitle="Added to any procedure when the patient has the condition">
+            <ul className="plain-list">
+              {state.rules.conditionalItems.map((r) => (
+                <li key={r.when}><strong>{r.when}</strong>: {r.item.title} ({OWNER_LABELS[r.item.owner]}, {r.item.offsetDays} days before)</li>
+              ))}
+            </ul>
+          </Panel>
         </div>
-
       </div>
-    </div>
+    </>
   );
 }

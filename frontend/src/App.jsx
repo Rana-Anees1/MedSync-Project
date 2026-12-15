@@ -6,7 +6,6 @@ import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import LoadingState from './components/ui/LoadingState';
 
-import ComingSoon from './pages/common/ComingSoon';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import StaffDashboard from './pages/staff/StaffDashboard';
@@ -20,6 +19,11 @@ import Patients from './pages/staff/Patients';
 import PatientDetail from './pages/staff/PatientDetail';
 import PatientHome from './pages/patient/PatientHome';
 import PatientCheckIn from './pages/patient/PatientCheckIn';
+import AdminHome from './pages/admin/AdminHome';
+import UsersPage from './pages/admin/UsersPage';
+import TemplatesPage from './pages/admin/TemplatesPage';
+import RulesPage from './pages/admin/RulesPage';
+import AuditPage from './pages/admin/AuditPage';
 import Analytics from './pages/common/Analytics';
 import Notifications from './pages/common/Notifications';
 import NotFound from './pages/common/NotFound';
@@ -27,7 +31,6 @@ import NotFound from './pages/common/NotFound';
 const STAFF = ['surgeon', 'anaesthetist', 'coordinator'];
 const P = (roles, el) => <ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
 
-/** Temporary version: pages of roles not pushed yet show ComingSoon. */
 export default function App() {
   const { user, checking } = useAuth();
   if (checking) return <LoadingState fullPage label="Checking your session…" />;
@@ -60,11 +63,11 @@ export default function App() {
           <Route path="tasks" element={P(['coordinator'], <ReadinessTasks />)} />
           <Route path="my" element={P(['patient'], <PatientHome />)} />
           <Route path="my/checkin" element={P(['patient'], <PatientCheckIn />)} />
-          <Route path="admin" element={P(['admin'], <ComingSoon />)} />
-          <Route path="admin/users" element={P(['admin'], <ComingSoon />)} />
-          <Route path="admin/templates" element={P(['admin'], <ComingSoon />)} />
-          <Route path="admin/rules" element={P(['admin'], <ComingSoon />)} />
-          <Route path="admin/audit" element={P(['admin'], <ComingSoon />)} />
+          <Route path="admin" element={P(['admin'], <AdminHome />)} />
+          <Route path="admin/users" element={P(['admin'], <UsersPage />)} />
+          <Route path="admin/templates" element={P(['admin'], <TemplatesPage />)} />
+          <Route path="admin/rules" element={P(['admin'], <RulesPage />)} />
+          <Route path="admin/audit" element={P(['admin'], <AuditPage />)} />
           <Route path="analytics" element={P([...STAFF, 'admin'], <Analytics />)} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="*" element={<NotFound />} />
