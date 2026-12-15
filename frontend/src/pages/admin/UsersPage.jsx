@@ -1,95 +1,76 @@
 import { useState } from 'react';
-import { UserPlus, Search } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import { useActions } from '../../context/hooks';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { ROLE_LABELS } from '../../config/constants';
+import { PageHeader, Panel, Button, Modal, Field, Input, Select, Pill, Avatar } from '../../components/ui';
 
-// Fake Data (Demo Users)
-const INITIAL_USERS = [
-  { id: '1', name: 'Anbia (Admin)', email: 'admin@medsync.demo', role: 'Admin', status: 'Active' },
-  { id: '2', name: 'Dr. Usama (Surgeon)', email: 'surgeon@medsync.demo', role: 'Surgeon', status: 'Active' },
-  { id: '3', name: 'Dr. Maham (Anaesthetist)', email: 'anaesthetist@medsync.demo', role: 'Anaesthetist', status: 'Active' },
-  { id: '4', name: 'Zeeshan (Coordinator)', email: 'nurse@medsync.demo', role: 'Nurse / Coordinator', status: 'Active' },
-  { id: '5', name: 'Dr. Ahmed Raza', email: 'pending@medsync.demo', role: 'Surgeon', status: 'Pending Approval' },
-];
+const EMPTY = { name: '', email: '', role: 'coordinator', title: '', password: '', patientId: '' };
 
 export default function UsersPage() {
-  const [users] = useState(INITIAL_USERS);
-  const [search, setSearch] = useState('');
+  const { state } = useStore();
+  const { user: me } = useAuth();
+  const actions = useActions();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const pending = state.users.filter((u) => u.approval === 'pending');
+  const rest = state.users.filter((u) => u.approval !== 'pending');
 
-  // Search filter logic
-  const filteredUsers = users.filter(u => 
-    u.name.toLowerCase().includes(search.toLowerCase()) || 
-    u.email.toLowerCase().includes(search.toLowerCase())
+  const save = async () => {
+    if (!form.name.trim() || !/^\S+@\S+\.\S+$/.test(form.email)) return setError('Enter a name and a valid e-mail address.');
+    if (form.password.length < 8 || !/\d/.test(form.password) || !/[A-Za-z]/.test(form.password)) return setError('Temporary password: at least 8 characters with letters and numbers.');
+    setBusy(true);
+    const ok = await actions.addUser({ ...form, title: form.title || ROLE_LABELS[form.role] });
+    setBusy(false);
+    if (ok) { toast(`${form.name} added as ${ROLE_LABELS[form.role]}. Share the temporary password securely.`); setForm(EMPTY); setError(''); setOpen(false); }
+  };
+
+  const row = (u) => (
+    <tr key={u.id}>
+      <td><span className="user-cell"><Avatar name={u.name} size={30} tone={u.role === 'patient' ? 'warm' : 'brand'} /><span><strong className="cell-title">{u.name}</strong><span className="cell-sub">{u.title}</span></span></span></td>
+      <td>{ROLE_LABELS[u.role]}</td>
+      <td>{u.email}</td>
+      <td>{u.approval === 'pending' ? <Pill tone="warn">Awaiting approval</Pill> : <Pill tone={u.active ? 'ok' : 'neutral'}>{u.active ? 'Active' : 'Deactivated'}</Pill>}</td>
+      <td className="table__actions">
+        {u.approval === 'pending' ? (
+          <Button size="sm" onClick={() => actions.approveUser(u.id).then((ok) => ok && toast(`${u.name} can now sign in.`))}>Approve</Button>
+        ) : (
+          <Button size="sm" variant="ghost" disabled={u.id === me.id} onClick={() => actions.toggleUser(u.id, !u.active).then((ok) => ok && toast(`${u.name} ${u.active ? 'deactivated' : 'activated'}.`, 'info'))}>{u.active ? 'Deactivate' : 'Activate'}</Button>
+        )}
+      </td>
+    </tr>
   );
+  const linkable = state.patients || [];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      
-      {/* Header Section */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0, color: '#0f172a' }}>Users & Roles</h1>
-          <p style={{ color: '#64748b', marginTop: '4px', margin: 0 }}>Each role sees only its own screens; the API enforces the same permissions.</p>
+    <>
+      <PageHeader title="Users & roles" actions={<Button icon={UserPlus} onClick={() => setOpen(true)}>Add user</Button>}>
+        Each role sees only its own screens; the API enforces the same permissions. Staff who sign up appear here for approval.
+      </PageHeader>
+      <Panel flush>
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>{pending.map(row)}{rest.map(row)}</tbody>
+          </table>
         </div>
-        <button style={{ background: '#0a6cf0', color: 'white', border: 'none', padding: '10px 16px', borderRadius: '8px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <UserPlus size={18} /> Add user
-        </button>
-      </div>
-
-      {/* Table Section */}
-      <div style={{ background: 'white', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-        
-        {/* Toolbar (Search) */}
-        <div style={{ padding: '16px 24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ position: 'relative', width: '300px' }}>
-            <Search size={18} style={{ position: 'absolute', left: '12px', top: '10px', color: '#94a3b8' }} />
-            <input 
-              type="text" 
-              placeholder="Search users by name or email..." 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ width: '100%', padding: '10px 10px 10px 40px', border: '1px solid #cbd5e1', borderRadius: '8px', outline: 'none', fontSize: '14px' }}
-            />
-          </div>
+      </Panel>
+      <Modal open={open} title="Add user" onClose={() => setOpen(false)} footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Add user'}</Button></>}>
+        <div className="form-grid">
+          <Field label="Full name" className="span-2">{(id) => <Input id={id} value={form.name} onChange={set('name')} placeholder="Dr. Ahmed Raza" />}</Field>
+          <Field label="Email">{(id) => <Input id={id} type="email" value={form.email} onChange={set('email')} />}</Field>
+          <Field label="Role">{(id) => <Select id={id} value={form.role} onChange={set('role')} options={Object.entries(ROLE_LABELS).filter(([r]) => r !== 'patient' || linkable.length).map(([value, label]) => ({ value, label }))} />}</Field>
+          <Field label="Job title">{(id) => <Input id={id} value={form.title} onChange={set('title')} placeholder="e.g. Registrar, General Surgery" />}</Field>
+          <Field label="Temporary password" hint="At least 8 characters with letters and numbers">{(id) => <Input id={id} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />}</Field>
+          {error && <p className="field__error span-2">{error}</p>}
         </div>
-
-        {/* Table */}
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-          <thead>
-            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-              <th style={{ padding: '12px 24px', fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Name</th>
-              <th style={{ padding: '12px 24px', fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Role</th>
-              <th style={{ padding: '12px 24px', fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Email</th>
-              <th style={{ padding: '12px 24px', fontSize: '13px', fontWeight: '600', color: '#64748b' }}>Status</th>
-              <th style={{ padding: '12px 24px', fontSize: '13px', fontWeight: '600', color: '#64748b', textAlign: 'right' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredUsers.map((u) => (
-              <tr key={u.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                <td style={{ padding: '16px 24px', fontSize: '14px', fontWeight: '600', color: '#0f172a' }}>{u.name}</td>
-                <td style={{ padding: '16px 24px', fontSize: '14px', color: '#475569' }}>{u.role}</td>
-                <td style={{ padding: '16px 24px', fontSize: '14px', color: '#475569' }}>{u.email}</td>
-                <td style={{ padding: '16px 24px' }}>
-                  <span style={{ 
-                    padding: '4px 10px', borderRadius: '99px', fontSize: '12px', fontWeight: '600',
-                    background: u.status === 'Active' ? '#dcfce7' : '#fef3c7',
-                    color: u.status === 'Active' ? '#16a34a' : '#d97706'
-                  }}>
-                    {u.status}
-                  </span>
-                </td>
-                <td style={{ padding: '16px 24px', textAlign: 'right' }}>
-                  <button style={{ background: 'transparent', border: 'none', color: '#0a6cf0', fontWeight: '600', cursor: 'pointer' }}>
-                    {u.status === 'Pending Approval' ? 'Approve' : 'Edit'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filteredUsers.length === 0 && (
-          <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>No users found.</div>
-        )}
-      </div>
-    </div>
+      </Modal>
+    </>
   );
 }

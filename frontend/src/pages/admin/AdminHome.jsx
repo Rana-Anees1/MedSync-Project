@@ -1,52 +1,61 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PlayCircle } from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import { useActions } from '../../context/hooks';
+import { useToast } from '../../context/ToastContext';
+import { ROLE_LABELS } from '../../config/constants';
+import { formatDate } from '../../utils/date';
+import { Panel, Stat, BarChart, Button, ConfirmationDialog } from '../../components/ui';
 import { IMAGES } from '../../assets/images';
 
 export default function AdminHome() {
+  const { state } = useStore();
+  const actions = useActions();
+  const { toast } = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const approved = state.users.filter((u) => u.approval !== 'pending');
+  const pending = state.users.filter((u) => u.approval === 'pending');
+  const byRole = Object.keys(ROLE_LABELS).map((r) => ({ label: ROLE_LABELS[r], value: approved.filter((u) => u.role === r && u.active).length }));
+  const open = state.cases.filter((c) => !['RECOVERED', 'CANCELLED'].includes(c.status)).length;
+
+  const run = async () => {
+    setBusy(true);
+    const res = await actions.runDailyChecks();
+    setBusy(false); setConfirm(false);
+    if (res) toast(`Daily checks completed: ${res.checked} cases checked, ${res.events} reminders or escalations sent.`, 'info');
+  };
+
   return (
     <>
-      {/* Hero Banner */}
-      <div style={{ position: 'relative', overflow: 'hidden', borderRadius: '16px', background: 'white', padding: '24px', display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '24px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-        
-        
-        <img src={IMAGES.hospitalBuilding} alt="Hospital" style={{ width: '120px', height: '80px', objectFit: 'cover', borderRadius: '12px' }} />
-        
+      <div className="hero-banner">
+        <img src={IMAGES.hospitalBuilding} alt="" />
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0, color: '#0f172a' }}>Administration</h1>
-          <p style={{ color: '#64748b', marginTop: '4px', margin: 0 }}>Users, procedure templates and the rules MedSync uses to remind, escalate and alert.</p>
+          <h1>Administration</h1>
+          <p>Users, procedure templates and the rules MedSync uses to remind, escalate and alert.</p>
         </div>
+        <Button icon={PlayCircle} onClick={() => setConfirm(true)}>Run daily checks now</Button>
       </div>
-
-      {/* Stats Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '24px' }}>
-        <Link to="/admin/users" style={{ textDecoration: 'none', background: 'white', padding: '20px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          <span style={{ fontSize: '32px', fontWeight: 'bold', color: '#0f172a' }}>4</span>
-          <p style={{ color: '#64748b', margin: 0, fontSize: '14px', marginTop: '4px' }}>Active users</p>
-        </Link>
-        <Link to="/admin/users" style={{ textDecoration: 'none', background: 'white', padding: '20px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          <span style={{ fontSize: '32px', fontWeight: 'bold', color: '#34c759' }}>0</span>
-          <p style={{ color: '#64748b', margin: 0, fontSize: '14px', marginTop: '4px' }}>Awaiting approval</p>
-        </Link>
-        <Link to="/admin/templates" style={{ textDecoration: 'none', background: 'white', padding: '20px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          <span style={{ fontSize: '32px', fontWeight: 'bold', color: '#0f172a' }}>5</span>
-          <p style={{ color: '#64748b', margin: 0, fontSize: '14px', marginTop: '4px' }}>Procedure templates</p>
-        </Link>
-        <div style={{ background: 'white', padding: '20px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          <span style={{ fontSize: '32px', fontWeight: 'bold', color: '#0f172a' }}>0</span>
-          <p style={{ color: '#64748b', margin: 0, fontSize: '14px', marginTop: '4px' }}>Open procedures</p>
-        </div>
+      <div className="stats">
+        <Stat label="Active users" value={approved.filter((u) => u.active).length} to="/admin/users" />
+        <Stat label="Accounts awaiting approval" value={pending.length} tone={pending.length ? 'warn' : 'ok'} to="/admin/users" />
+        <Stat label="Procedure templates" value={state.templates.length} to="/admin/templates" />
+        <Stat label="Open procedures" value={open} />
       </div>
-
-      {/* Bottom Panels */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-        <div style={{ background: 'white', padding: '24px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 16px 0', color: '#0f172a' }}>Active users by role</h2>
-          <p style={{ color: '#64748b' }}>Chart will go here...</p>
-        </div>
-        <div style={{ background: 'white', padding: '24px', borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 16px 0', color: '#0f172a' }}>Recent activity</h2>
-          <p style={{ color: '#64748b' }}>Audit log will go here...</p>
-        </div>
+      <div className="grid grid--2">
+        <Panel title="Active users by role" actions={<Link className="link" to="/admin/users">Manage users</Link>}><BarChart data={byRole} /></Panel>
+        <Panel title="Recent activity" actions={<Link className="link" to="/admin/audit">Full audit log</Link>} flush>
+          <ul className="audit-mini">
+            {state.audit.slice(0, 8).map((a) => (
+              <li key={a.id}><time>{formatDate(a.date)}</time><span><strong>{a.actor}</strong> {a.action.toLowerCase()}{a.target ? `: ${a.target}` : ''}</span></li>
+            ))}
+          </ul>
+        </Panel>
       </div>
+      <ConfirmationDialog open={confirm} title="Run daily checks now?" confirmLabel="Run checks" busy={busy} onConfirm={run} onCancel={() => setConfirm(false)}>
+        <p>MedSync normally runs these checks automatically every morning. Running them now marks overdue tasks, escalates them, sends due reminders and recalculates readiness risk. Checks are safe to repeat: notifications already sent today are not duplicated.</p>
+      </ConfirmationDialog>
     </>
   );
 }
