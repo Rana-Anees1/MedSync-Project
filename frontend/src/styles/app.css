@@ -86,3 +86,12 @@
 .demo-badge button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 4px 10px; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
 .demo-badge button:hover { background: rgba(255, 255, 255, 0.28); }
 @media (max-width: 960px) { .demo-badge { right: 12px; bottom: 84px; } .demo-badge span { max-width: 52vw; } }
+
+/* standby cover */
+.standby__intro { margin-bottom: 10px; }
+.standby { display: grid; gap: 10px; }
+.standby > li { border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: grid; gap: 4px; background: var(--surface); }
+.standby > li.is-standby { border-color: var(--ok); background: var(--ok-tint); }
+.standby__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.standby__why { margin: 2px 0 0; padding-left: 18px; list-style: disc; font-size: var(--fs-xs); color: var(--ink-2); display: grid; gap: 1px; }
+.standby__actions { display: flex; gap: 8px; margin-top: 6px; }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Phone, CalendarX2, Ban, Stethoscope } from 'lucide-react';
+import { ArrowLeft, Phone, CalendarX2, Ban, Stethoscope, Repeat2 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useActions, useLookup } from '../../context/hooks';
@@ -19,6 +19,7 @@ import MessageThread from '../../components/case/MessageThread';
 import ActivityLog from '../../components/case/ActivityLog';
 import AssessmentModal from '../../components/case/AssessmentModal';
 import { AddTaskModal, EditCaseModal } from '../../components/case/CaseModals';
+import StandbyPanel from '../../components/case/StandbyPanel';
 import { Plus, Pencil } from 'lucide-react';
 
 export default function CaseDetail() {
@@ -73,6 +74,9 @@ export default function CaseDetail() {
       {c.deferral && c.status === 'DEFERRED' && (
         <div className="callout callout--warn"><CalendarX2 size={18} aria-hidden /> Deferred on {formatDate(c.deferral.date)} by {findUser(c.deferral.by)?.name}: {c.deferral.reason} Proposed new date {formatDate(c.deferral.newDate)}.</div>
       )}
+      {c.standby && (
+        <div className="callout"><Repeat2 size={18} aria-hidden /> On standby for the theatre slot on {formatDate(c.standby.slotDate)}. If that case is cancelled or deferred, this patient can be moved into the slot.</div>
+      )}
       {c.cancellation && (
         <div className="callout callout--bad"><Ban size={18} aria-hidden /> Cancelled on {formatDate(c.cancellation.date)} ({c.cancellation.category}): {c.cancellation.reason}</div>
       )}
@@ -105,6 +109,7 @@ export default function CaseDetail() {
           </div>
           <div className="stack">
             <RiskPanel risk={c.risk} />
+            <StandbyPanel target={c} />
             <PatientCard patient={patient} c={c} />
           </div>
         </div>
