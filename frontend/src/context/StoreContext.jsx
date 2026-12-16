@@ -92,6 +92,8 @@ export function StoreProvider({ children }) {
         }
       },
       updateCase: (caseId, fields) => run(() => api.put(`/procedures/${caseId}`, fields)),
+      setStandby: (caseId, forCaseId) => run(() => api.post(`/procedures/${caseId}/standby`, { forCaseId })),
+      fillSlot: (caseId, forCaseId) => run(() => api.post(`/procedures/${caseId}/standby/fill`, { forCaseId })),
       submitCheckin: async (caseId, data, photo) => {
         const form = new FormData();
         Object.entries({ ...data, procedureId: caseId }).forEach(([k, v]) => {

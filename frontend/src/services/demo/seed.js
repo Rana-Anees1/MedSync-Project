@@ -59,13 +59,15 @@ const PATIENTS = [
   ['p9', 'MS-1009', 'Kamran Ali (demo)', 47, 'Male', '0334-5550430', 'Islamabad', 'en', [], 32, false, false, 'Nadia (wife)'],
   ['p10', 'MS-1010', 'Asma Shaheen (demo)', 38, 'Female', '0313-5550402', 'Attock', 'ur', ['Thyroid disorder'], 26, false, false, 'Kashif (husband)'],
   ['p11', 'MS-1011', 'Bilal Khan (demo)', 33, 'Male', '0311-5550455', 'Peshawar', 'en', [], 25, false, false, 'Sara (sister)'],
+  ['p12', 'MS-1012', 'Hamza Ahmed (demo)', 27, 'Male', '0300-5550468', 'Attock', 'ur', [], 24, false, false, 'Waqas (brother)'],
+  ['p13', 'MS-1013', 'Rubina Kausar (demo)', 44, 'Female', '0315-5550473', 'Kamra', 'ur', [], 27, false, false, 'Jamil (husband)'],
 ];
 
 export function buildSeed() {
   const T = todayISO();
   const d = (n) => addDays(T, n);
   const now = new Date().toISOString();
-  const db = { version: 1, rules: structuredClone(DEFAULT_RULES), types: structuredClone(TYPES), patients: [], users: [], cases: [], notifications: [], audit: [] };
+  const db = { version: 2, rules: structuredClone(DEFAULT_RULES), types: structuredClone(TYPES), patients: [], users: [], cases: [], notifications: [], audit: [] };
 
   for (const [id, mrn, name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant] of PATIENTS) {
     db.patients.push({ id, mrn, name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant, createdAt: now, updatedAt: now });
@@ -100,7 +102,7 @@ export function buildSeed() {
       listedOn, surgeryDate, status: stage, items: plan,
       assessment: assessment || (allDone ? { date: d(surgery - 2), by: U.ana.id, asa: 'ASA II', airway: 'Mallampati II', fasting: 'Nothing to eat after midnight.', medicineHolds: 'As advised by the surgeon.', notes: 'Fit for surgery.' } : null),
       labs: { abnormal: labs || [] }, lastPatientActivity: d(lastActivity), confirmations: confirmed != null ? { patient: d(confirmed) } : {},
-      preopOverdueCount: 0, flags: {}, deferral: null, cancellation: null, operation: null, discharge: null, closedOn: null,
+      preopOverdueCount: 0, flags: {}, standby: null, deferral: null, cancellation: null, operation: null, discharge: null, closedOn: null,
       checkins: [], alerts: [], messages: [], activity: [{ id: uid('act'), date: listedOn, actor: U[surgeon].name, text: `Listed for ${t.name} on ${surgeryDate}` }],
       createdAt: now, updatedAt: now, ...extra,
     };
@@ -115,6 +117,9 @@ export function buildSeed() {
   makeCase({ p: 'p5', type: 'tpl_appendix', surgeon: 'sur1', listed: -10, surgery: 1, stage: 'READY', allDone: true, assessment: { date: d(-1), by: U.ana.id, asa: 'ASA I', airway: 'Mallampati I', fasting: 'Nothing to eat after midnight; clear water until 6 am.', medicineHolds: 'None', notes: 'Fit for general anaesthesia.', clearedBy: U.ana.id, clearedOn: d(-1) } });
   makeCase({ p: 'p6', type: 'tpl_lapchole', surgeon: 'sur2', listed: -14, surgery: 3, stage: 'READY', allDone: true, confirmed: -1 });
   makeCase({ p: 'p9', type: 'tpl_lapchole', surgeon: 'sur2', listed: 0, surgery: 10, stage: 'LISTED', lastActivity: 0 });
+  // Ready patients booked later – possible standby cover for at-risk slots this week
+  makeCase({ p: 'p12', type: 'tpl_appendix', surgeon: 'sur1', listed: -8, surgery: 9, stage: 'READY', allDone: true, confirmed: -1 });
+  makeCase({ p: 'p13', type: 'tpl_hernia', surgeon: 'sur1', listed: -9, surgery: 11, stage: 'READY', allDone: true });
   makeCase({ p: 'p10', type: 'tpl_thyroid', surgeon: 'sur2', listed: -16, surgery: 14, stage: 'DEFERRED', allDone: true, labs: ['Free T4 raised'], extra: { deferral: { date: d(-3), by: U.ana.id, reason: 'Thyroid function not optimised (raised free T4). Endocrinology review needed before surgery.', newDate: d(14) } } });
   makeCase({ p: 'p8', type: 'tpl_pilonidal', surgeon: 'sur2', listed: -15, surgery: -2, stage: 'CANCELLED', allDone: true, extra: { cancellation: { date: d(-2), by: U.coo.id, category: 'Patient preparation', reason: 'Patient had breakfast on the morning of surgery; fasting instruction was not understood.' } } });
 

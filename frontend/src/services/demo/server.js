@@ -34,7 +34,7 @@ let db = null;
 function load() {
   if (db) return db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
-  if (!db || db.version !== 1) { db = buildSeed(); save(); }
+  if (!db || db.version !== 2) { db = buildSeed(); save(); }
   return db;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ } }
@@ -229,6 +229,8 @@ function route(me, method, seg, b, form, q, today) {
       else notify({ userId: patientUserId(c.patientId), title: `Message from ${me.name}`, body: text.slice(0, 80), caseId: c.id });
       return caseOut(c);
     }
+    if (M === 'POST' && sub === 'standby' && !subId) return standby(me, c, b, today);
+    if (M === 'POST' && sub === 'standby' && subId === 'fill') return fillSlot(me, c, b, today);
     if (M === 'POST' && sub === 'confirm-attendance') {
       allow(me, 'patient');
       const days = diffDays(c.surgeryDate, today);
@@ -417,6 +419,49 @@ function assessment(me, c, b, today) {
     notify({ userId: patientUserId(c.patientId), title: 'New instructions from your anaesthetist', body: 'Open MedSync to read them.', caseId: c.id });
   }
   audit(me, 'Recorded anaesthesia assessment', c.procedureName);
+  return caseOut(c);
+}
+
+// ---------- standby cover (protect theatre time) ----------
+// Real backend: add the same two endpoints, POST /procedures/:id/standby and POST /procedures/:id/standby/fill.
+function standby(me, c, b, today) {
+  allow(me, 'surgeon', 'coordinator');
+  if (!b.forCaseId) {
+    assert(c.standby, 400, 'This patient is not on standby');
+    log(c, me, 'Removed from standby'); c.standby = null; return caseOut(c);
+  }
+  const target = getCase(me, b.forCaseId);
+  assert(c.status === 'READY', 400, 'Only a patient who is ready for surgery can be put on standby');
+  assert(c.surgeryDate > target.surgeryDate, 400, 'The standby patient must be booked later than the slot');
+  assert(target.surgeryDate > today, 400, 'The slot is not in the future');
+  const tp = patientById(target.patientId); const cp = patientById(c.patientId);
+  c.standby = { forCaseId: target.id, slotDate: target.surgeryDate, date: today, by: me.id };
+  log(c, me, `Put on standby for the ${formatDate(target.surgeryDate)} slot of ${tp.name}`);
+  log(target, me, `${cp.name} put on standby for this slot`);
+  notify({ userId: patientUserId(c.patientId), title: 'You may be called for an earlier operation', body: `The hospital may move your operation to ${formatDate(target.surgeryDate)}. Keep your phone on; we will confirm before you come.`, caseId: c.id });
+  notify({ role: 'coordinator', title: `Standby arranged: ${cp.name}`, body: `Cover for ${tp.name} on ${formatDate(target.surgeryDate)}`, caseId: target.id });
+  audit(me, 'Arranged standby cover', `${cp.name} for ${tp.name}`);
+  return caseOut(c);
+}
+
+function fillSlot(me, c, b, today) {
+  allow(me, 'surgeon', 'coordinator');
+  const target = getCase(me, b.forCaseId);
+  assert(['CANCELLED', 'DEFERRED'].includes(target.status), 409, 'The slot is still taken. Fill it only after the original case is cancelled or deferred.');
+  assert(target.surgeryDate > today, 400, 'The slot is not in the future');
+  assert(c.status === 'READY', 400, 'Only a patient who is ready for surgery can fill the slot');
+  assert(c.surgeryDate > target.surgeryDate, 400, 'The patient is already booked on or before this date');
+  const tp = patientById(target.patientId); const cp = patientById(c.patientId);
+  const from = c.surgeryDate;
+  c.surgeryDate = target.surgeryDate; c.items = rescheduleItems(c.items, c.surgeryDate, today); c.standby = null;
+  c.flags = { ...(c.flags || {}), confirmAsked: false };
+  target.slotFilledBy = { caseId: c.id, date: today, by: me.id };
+  log(c, me, `Moved from ${formatDate(from)} into the freed slot on ${formatDate(c.surgeryDate)}`);
+  log(target, me, `Freed slot filled by ${cp.name}`);
+  notify({ userId: patientUserId(c.patientId), title: 'Your operation has been moved earlier', body: `New date: ${formatDate(c.surgeryDate)}. Please follow the fasting instructions for the new date.`, caseId: c.id });
+  notify({ userId: c.surgeonId, title: `Slot filled: ${cp.name} moved to ${formatDate(c.surgeryDate)}`, body: `Replaces ${tp.name}`, caseId: c.id });
+  notify({ role: 'coordinator', title: `Slot filled on ${formatDate(c.surgeryDate)}`, body: `${cp.name} replaces ${tp.name}`, caseId: c.id });
+  audit(me, 'Filled freed theatre slot', `${cp.name} replaces ${tp.name}`);
   return caseOut(c);
 }
 
