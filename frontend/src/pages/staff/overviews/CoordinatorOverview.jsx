@@ -8,6 +8,7 @@ import { diffDays, countdown, formatDate } from '../../../utils/date';
 import { isPreop, canTransition } from '../../../services/workflow';
 import { HeroBanner, Panel, Stat, EmptyState, Button, ItemStatusPill } from '../../../components/ui';
 import { greeting } from './greeting';
+import StandbyOverview from '../../../components/case/StandbyOverview';
 
 export default function CoordinatorOverview() {
   const { user } = useAuth();
@@ -106,6 +107,7 @@ export default function CoordinatorOverview() {
           )}
         </Panel>
       </div>
+      <StandbyOverview cases={cases} />
     </>
   );
 }

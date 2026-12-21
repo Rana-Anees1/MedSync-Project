@@ -8,6 +8,7 @@ import { isPreop } from '../../../services/workflow';
 import { HeroBanner, Panel, Stat, EmptyState, Pill } from '../../../components/ui';
 import CaseTable from '../../../components/case/CaseTable';
 import AttentionList from './AttentionList';
+import StandbyOverview from '../../../components/case/StandbyOverview';
 import { greeting } from './greeting';
 
 export default function SurgeonOverview() {
@@ -56,6 +57,8 @@ export default function SurgeonOverview() {
           )}
         </Panel>
       </div>
+
+      <StandbyOverview cases={mine} />
 
       <Panel title="This week's operating list" flush>
         {upcoming.length ? <CaseTable cases={upcoming} /> : <EmptyState title="No operations in the next 7 days" />}
