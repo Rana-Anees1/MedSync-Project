@@ -45,7 +45,14 @@ export function AuthProvider({ children }) {
   const verifyOtp = useCallback(async (challengeId, code) => signedIn(await api.post('/auth/verify-otp', { challengeId, code }, { auth: false })), [signedIn]);
   const resendOtp = useCallback((challengeId) => api.post('/auth/resend-otp', { challengeId }, { auth: false }), []);
 
-  const value = useMemo(() => ({ user, checking, login, register, verifyOtp, resendOtp, logout: () => logout(), sessionMessage }), [user, checking, login, register, verifyOtp, resendOtp, logout, sessionMessage]);
+  /** Save the signed-in user's own name, title, mobile number and photo. */
+  const updateProfile = useCallback(async (data) => {
+    const d = await api.patch('/users/me', data);
+    setUser(d.user);
+    return d.user;
+  }, []);
+
+  const value = useMemo(() => ({ user, checking, login, register, verifyOtp, resendOtp, updateProfile, logout: () => logout(), sessionMessage }), [user, checking, login, register, verifyOtp, resendOtp, updateProfile, logout, sessionMessage]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

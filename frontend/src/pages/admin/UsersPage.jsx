@@ -33,7 +33,7 @@ export default function UsersPage() {
 
   const row = (u) => (
     <tr key={u.id}>
-      <td><span className="user-cell"><Avatar name={u.name} size={30} tone={u.role === 'patient' ? 'warm' : 'brand'} /><span><strong className="cell-title">{u.name}</strong><span className="cell-sub">{u.title}</span></span></span></td>
+      <td><span className="user-cell"><Avatar name={u.name} src={u.photo} size={30} tone={u.role === 'patient' ? 'warm' : 'brand'} /><span><strong className="cell-title">{u.name}</strong><span className="cell-sub">{u.title}</span></span></span></td>
       <td>{ROLE_LABELS[u.role]}</td>
       <td>{u.email}</td>
       <td>{u.approval === 'pending' ? <Pill tone="warn">Awaiting approval</Pill> : <Pill tone={u.active ? 'ok' : 'neutral'}>{u.active ? 'Active' : 'Deactivated'}</Pill>}</td>

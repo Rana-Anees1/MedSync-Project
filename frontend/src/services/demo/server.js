@@ -50,7 +50,7 @@ export function resetDemo() { db = buildSeed(); save(); }
 
 // ---------- helpers ----------
 const now = () => new Date().toISOString();
-const pub = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, active: u.active, approval: u.approval, patientId: u.patientId, createdAt: u.createdAt });
+const pub = (u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, phone: u.phone || '', photo: u.photo || null, active: u.active, approval: u.approval, patientId: u.patientId, createdAt: u.createdAt });
 const userById = (id) => db.users.find((u) => u.id === id);
 const patientById = (id) => db.patients.find((p) => p.id === id);
 const patientUserId = (patientId) => db.users.find((u) => u.patientId === patientId && u.role === 'patient')?.id;
@@ -204,6 +204,17 @@ function route(me, method, seg, b, form, q, today) {
   // ----- users -----
   if (res === 'users') {
     if (M === 'GET' && id === 'me') return { user: pub(me) };
+    if (M === 'PATCH' && id === 'me') {
+      if (b.name !== undefined) { assert(String(b.name).trim().length >= 3, 400, 'Enter your full name'); me.name = String(b.name).trim(); }
+      if (b.title !== undefined && me.role !== 'patient') me.title = String(b.title).trim().slice(0, 80);
+      if (b.phone !== undefined) { const ph = String(b.phone).trim(); assert(!ph || /^03\d{2}-?\d{7}$/.test(ph), 400, 'Use a mobile number like 0300-1234567'); me.phone = ph; }
+      if (b.photo !== undefined) {
+        assert(b.photo === null || (/^data:image\/(jpeg|png|webp);base64,/.test(b.photo) && b.photo.length <= 400000), 400, 'The photo must be a JPG, PNG or WebP image under 300 KB');
+        me.photo = b.photo;
+      }
+      audit(me, 'Updated own profile', me.name);
+      return { user: pub(me) };
+    }
     if (M === 'GET' && id === 'directory') return db.users.filter((u) => (u.role !== 'patient' || u.id === me.id) && u.approval === 'approved').map((u) => ({ id: u.id, name: u.name, role: u.role, title: u.title, active: u.active, patientId: u.patientId }));
     allow(me, 'admin');
     if (M === 'GET' && !id) return db.users.map(pub);

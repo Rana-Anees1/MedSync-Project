@@ -26,6 +26,7 @@ import RulesPage from './pages/admin/RulesPage';
 import AuditPage from './pages/admin/AuditPage';
 import Analytics from './pages/common/Analytics';
 import Notifications from './pages/common/Notifications';
+import Profile from './pages/common/Profile';
 import NotFound from './pages/common/NotFound';
 
 const STAFF = ['surgeon', 'anaesthetist', 'coordinator'];
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="admin/audit" element={P(['admin'], <AuditPage />)} />
           <Route path="analytics" element={P([...STAFF, 'admin'], <Analytics />)} />
           <Route path="notifications" element={<Notifications />} />
+          <Route path="profile" element={<Profile />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

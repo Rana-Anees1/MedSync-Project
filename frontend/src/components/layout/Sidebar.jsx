@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, Link } from 'react-router-dom';
 import { LogOut, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { NAV } from '../../config/navigation';
@@ -31,11 +31,13 @@ export default function Sidebar({ onClose }) {
         ))}
       </nav>
       <div className="sidebar__user">
-        <Avatar name={user.name} size={34} tone="light" />
-        <div className="sidebar__who">
-          <strong>{user.name}</strong>
-          <span>{ROLE_LABELS[user.role]}</span>
-        </div>
+        <Link to="/profile" className="sidebar__me" title="My profile" onClick={onClose}>
+          <Avatar name={user.name} src={user.photo} size={34} tone="light" />
+          <span className="sidebar__who">
+            <strong>{user.name}</strong>
+            <span>{ROLE_LABELS[user.role]} · My profile</span>
+          </span>
+        </Link>
         <button className="icon-btn icon-btn--light" onClick={logout} aria-label="Sign out" title="Sign out">
           <LogOut size={18} />
         </button>
