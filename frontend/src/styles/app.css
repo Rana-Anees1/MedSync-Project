@@ -95,3 +95,13 @@
 .standby__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .standby__why { margin: 2px 0 0; padding-left: 18px; list-style: disc; font-size: var(--fs-xs); color: var(--ink-2); display: grid; gap: 1px; }
 .standby__actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* ---------- one-time code (OTP) ---------- */
+.otp { display: grid; gap: 12px; }
+.otp__icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--scrub-tint); color: var(--scrub-deep); }
+.otp__boxes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.otp__box { width: 100%; height: 54px; text-align: center; font-size: 1.5rem; font-weight: 700; border: 1.5px solid var(--line, #d5dbe5); border-radius: var(--r-md); background: #fff; color: var(--ink-1, #0f172a); }
+.otp__box:focus { outline: none; border-color: var(--scrub, #0f766e); box-shadow: 0 0 0 3px var(--scrub-tint); }
+.otp__dev { letter-spacing: 3px; font-size: 1.05rem; }
+.otp__links { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-sm); }
+.otp__links .link-btn { display: inline-flex; align-items: center; gap: 4px; }

@@ -106,13 +106,22 @@ export async function demoRequest(method, path, { body, form, token } = {}) {
   if (method === 'GET' && p === '/health') return { status: 'ok', today, time: now(), demo: true };
 
   if (method === 'POST' && p === '/auth/login') {
-    const u = db.users.find((x) => x.email === String(b.email || '').toLowerCase().trim());
-    assert(u && u.password === b.password, 401, 'Incorrect e-mail or password');
+    const id = String(b.identifier ?? b.email ?? '').trim();
+    let u;
+    if (/^\d{13}$/.test(cnicDigits(id)) && !id.includes('@')) {
+      const pt = db.patients.find((x) => x.cnic === cnicDigits(id));
+      u = pt && db.users.find((x) => x.patientId === pt.id && x.role === 'patient');
+    } else {
+      u = db.users.find((x) => x.email === id.toLowerCase());
+    }
+    assert(u && u.password === b.password, 401, 'Incorrect e-mail/CNIC or password');
     assert(u.approval === 'approved', 403, 'Your account is waiting for administrator approval');
     assert(u.active, 403, 'Your account has been deactivated. Contact the administrator.');
-    return { token: `demo.${u.id}`, user: pub(u) };
+    return startOtp(u, 'login');
   }
   if (method === 'POST' && p === '/auth/register') return register(b);
+  if (method === 'POST' && p === '/auth/verify-otp') return verifyOtp(b);
+  if (method === 'POST' && p === '/auth/resend-otp') return resendOtp(b);
 
   // ----- everything below needs a signed-in user -----
   const me = token?.startsWith('demo.') ? userById(token.slice(5)) : null;
@@ -128,22 +137,64 @@ function register(b) {
   assert(/^\S+@\S+\.\S+$/.test(b.email || ''), 400, 'Enter a valid e-mail address');
   checkPassword(b.password);
   const email = b.email.toLowerCase().trim();
-  assert(!db.users.some((u) => u.email === email), 409, 'An account with this e-mail already exists');
+  assert(!db.users.some((u) => u.email === email && u.verified !== false), 409, 'An account with this e-mail already exists');
+  db.users = db.users.filter((u) => !(u.email === email && u.verified === false));
   if (b.accountType === 'patient') {
-    const pt = db.patients.find((x) => x.mrn === String(b.mrn || '').trim().toUpperCase());
+    assert(cnicDigits(b.cnic).length === 13, 400, 'Enter your 13-digit CNIC or B-Form number');
+    const pt = db.patients.find((x) => x.cnic === cnicDigits(b.cnic));
     const digits = (s = '') => s.replace(/\D/g, '');
-    assert(pt && digits(pt.phone) === digits(b.phone), 400, 'MRN and mobile number do not match a registered patient. Please contact the surgical ward.');
-    assert(!db.users.some((u) => u.patientId === pt.id), 409, 'This patient record already has an account');
-    const u = { id: uid('u'), name: b.name.trim(), email, password: b.password, role: 'patient', title: 'Patient', active: true, approval: 'approved', patientId: pt.id, createdAt: now() };
+    assert(pt && digits(pt.phone) === digits(b.phone), 400, 'CNIC and mobile number do not match a registered patient. Please contact the surgical ward.');
+    assert(!db.users.some((u) => u.patientId === pt.id && u.verified !== false), 409, 'This patient record already has an account');
+    db.users = db.users.filter((u) => !(u.patientId === pt.id && u.verified === false)); // an earlier sign-up that was never confirmed
+    const u = { id: uid('u'), name: b.name.trim(), email, password: b.password, role: 'patient', title: 'Patient', active: true, approval: 'approved', verified: false, patientId: pt.id, createdAt: now() };
     db.users.push(u); audit(u, 'Patient account registered', pt.mrn); save();
-    return { token: `demo.${u.id}`, user: pub(u) };
+    return startOtp(u, 'register');
   }
   assert(['surgeon', 'anaesthetist', 'coordinator'].includes(b.staffRole), 400, 'Choose your staff role');
-  const u = { id: uid('u'), name: b.name.trim(), email, password: b.password, role: b.staffRole, title: (b.title || '').trim(), active: true, approval: 'pending', patientId: null, createdAt: now() };
+  const u = { id: uid('u'), name: b.name.trim(), email, password: b.password, role: b.staffRole, title: (b.title || '').trim(), active: true, approval: 'pending', verified: false, patientId: null, createdAt: now() };
   db.users.push(u);
   notify({ role: 'admin', title: `Staff account awaiting approval: ${u.name}`, body: `${u.role} · ${u.email}` });
   audit(u, 'Staff account requested', u.name); save();
-  return { pending: true, message: 'Your account has been created and is waiting for administrator approval.' };
+  return startOtp(u, 'register');
+}
+
+// ---------- one-time codes (demo: the code is shown on screen because no e-mail is sent) ----------
+const OTP_TTL = 5 * 60 * 1000;
+const OTP_RESEND = 60 * 1000;
+const maskEmail = (e = '') => { const [n, d] = e.split('@'); return `${n.slice(0, 2)}${'*'.repeat(Math.max(1, n.length - 2))}@${d}`; };
+const newCode = () => String(Math.floor(100000 + Math.random() * 900000));
+const challengeOut = (c, u) => ({ otpRequired: true, challengeId: c.id, channel: 'email', sentTo: maskEmail(u.email), expiresInSec: 300, resendInSec: 60, devCode: c.code });
+function startOtp(u, purpose) {
+  db.otps = (db.otps || []).filter((c) => c.userId !== u.id && c.expiresAt > Date.now());
+  const c = { id: uid('otp'), userId: u.id, purpose, code: newCode(), attempts: 0, expiresAt: Date.now() + OTP_TTL, sentAt: Date.now() };
+  db.otps.push(c); save();
+  return challengeOut(c, u);
+}
+const findChallenge = (id) => {
+  const c = (db.otps || []).find((x) => x.id === id);
+  assert(c && c.expiresAt > Date.now(), 400, 'This code has expired. Go back and sign in again.');
+  return c;
+};
+function verifyOtp(b) {
+  const c = findChallenge(b.challengeId);
+  const u = userById(c.userId); assert(u, 400, 'Account not found');
+  if (String(b.code || '').trim() !== c.code) {
+    c.attempts += 1;
+    if (c.attempts >= 5) { db.otps = db.otps.filter((x) => x.id !== c.id); save(); fail(400, 'Too many wrong codes. Go back and sign in again.'); }
+    save(); fail(400, `Incorrect code. ${5 - c.attempts} attempt(s) left.`);
+  }
+  db.otps = db.otps.filter((x) => x.id !== c.id);
+  u.verified = true;
+  audit(u, c.purpose === 'register' ? 'E-mail verified with one-time code' : 'Signed in with one-time code', u.email); save();
+  if (u.approval !== 'approved') return { pending: true, message: 'Your e-mail is verified. Your account is waiting for administrator approval.' };
+  return { token: `demo.${u.id}`, user: pub(u) };
+}
+function resendOtp(b) {
+  const c = findChallenge(b.challengeId);
+  const left = Math.ceil((c.sentAt + OTP_RESEND - Date.now()) / 1000);
+  assert(left <= 0, 429, `Please wait ${left} seconds before asking for a new code.`);
+  Object.assign(c, { code: newCode(), attempts: 0, expiresAt: Date.now() + OTP_TTL, sentAt: Date.now() }); save();
+  return challengeOut(c, userById(c.userId));
 }
 
 function route(me, method, seg, b, form, q, today) {

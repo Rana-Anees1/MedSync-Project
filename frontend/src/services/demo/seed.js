@@ -75,7 +75,7 @@ export function buildSeed() {
   for (const [id, mrn, name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant] of PATIENTS) {
     db.patients.push({ id, mrn, cnic: CNIC[id], name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant, createdAt: now, updatedAt: now });
   }
-  const mk = (id, o) => { const u = { id, password: DEMO_PASSWORD, active: true, approval: 'approved', patientId: null, createdAt: now, ...o }; db.users.push(u); return u; };
+  const mk = (id, o) => { const u = { id, password: DEMO_PASSWORD, active: true, approval: 'approved', verified: true, patientId: null, createdAt: now, ...o }; db.users.push(u); return u; };
   const U = {
     admin: mk('u_admin', { name: 'Imran Shah', email: 'admin@medsync.demo', role: 'admin', title: 'System administrator' }),
     sur1: mk('u_sur1', { name: 'Dr. Farhan Qureshi', email: 'surgeon@medsync.demo', role: 'surgeon', title: 'Consultant General Surgeon' }),

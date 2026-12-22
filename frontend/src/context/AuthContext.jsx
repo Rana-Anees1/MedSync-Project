@@ -21,21 +21,31 @@ export function AuthProvider({ children }) {
     api.get('/users/me').then((d) => setUser(d.user)).catch(() => logout()).finally(() => setChecking(false));
   }, [logout]);
 
-  const login = useCallback(async (email, password) => {
-    const d = await api.post('/auth/login', { email, password }, { auth: false });
-    tokenStore.set(d.token);
-    setSessionMessage('');
-    setUser(d.user);
-    return d.user;
-  }, []);
-
-  const register = useCallback(async (payload) => {
-    const d = await api.post('/auth/register', payload, { auth: false });
-    if (d.token) { tokenStore.set(d.token); setUser(d.user); }
+  const signedIn = useCallback((d) => {
+    if (d.token) { tokenStore.set(d.token); setSessionMessage(''); setUser(d.user); }
     return d;
   }, []);
 
-  const value = useMemo(() => ({ user, checking, login, register, logout: () => logout(), sessionMessage }), [user, checking, login, register, logout, sessionMessage]);
+  /** Step 1: e-mail or CNIC + password. Returns { otp } when a one-time code was sent, or { user }. */
+  const login = useCallback(async (identifier, password) => {
+    // 'email' is also sent so that older backends (before the CNIC/OTP update) still accept the request
+    const d = await api.post('/auth/login', { identifier, email: identifier, password }, { auth: false });
+    if (d.otpRequired) return { otp: d };
+    return { user: signedIn(d).user };
+  }, [signedIn]);
+
+  /** Returns { otp } when a code was sent; otherwise the server reply ({ token, user } or { pending }). */
+  const register = useCallback(async (payload) => {
+    const d = await api.post('/auth/register', payload, { auth: false });
+    if (d.otpRequired) return { otp: d };
+    return signedIn(d);
+  }, [signedIn]);
+
+  /** Step 2: the 6-digit code. Resolves to { token, user } or { pending, message } for staff awaiting approval. */
+  const verifyOtp = useCallback(async (challengeId, code) => signedIn(await api.post('/auth/verify-otp', { challengeId, code }, { auth: false })), [signedIn]);
+  const resendOtp = useCallback((challengeId) => api.post('/auth/resend-otp', { challengeId }, { auth: false }), []);
+
+  const value = useMemo(() => ({ user, checking, login, register, verifyOtp, resendOtp, logout: () => logout(), sessionMessage }), [user, checking, login, register, verifyOtp, resendOtp, logout, sessionMessage]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
