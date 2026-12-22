@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import { formatDate } from '../../utils/date';
 import { Panel, Button, StatusPill, LoadingState, ErrorState, DataTable } from '../../components/ui';
 import PatientForm from '../../components/case/PatientForm';
+import { maskCnic } from '../../utils/format';
 
 export default function PatientDetail() {
   const { id } = useParams();
@@ -30,7 +31,7 @@ export default function PatientDetail() {
       <header className="case-head">
         <div className="case-head__main">
           <h1>{data.name}</h1>
-          <p className="case-head__meta">{data.mrn} · {data.age} y · {data.gender} · {data.city || 'City not recorded'}</p>
+          <p className="case-head__meta">{data.mrn}{data.cnic ? ` · CNIC ${maskCnic(data.cnic)}` : ''} · {data.age} y · {data.gender} · {data.city || 'City not recorded'}</p>
         </div>
         {canEdit && <Button icon={Pencil} variant="secondary" onClick={() => setEditing(true)}>Edit details</Button>}
       </header>

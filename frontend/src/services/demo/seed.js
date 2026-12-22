@@ -47,6 +47,9 @@ const TYPES = [
   { id: 'tpl_pilonidal', code: 'tpl_pilonidal', name: 'Excision of pilonidal sinus', durationMin: 45, complicationBase: 0.4, active: true, items: [CBC, RBS, ANAES, CONSENT, FASTING] },
 ];
 
+/** Fictional CNIC numbers for demo patients (13 digits, stored without dashes). */
+const CNIC = {'p1': '3740500010012', 'p2': '3740500010024', 'p3': '3740500010036', 'p4': '3740500010048', 'p5': '3740500010052', 'p6': '3740500010064', 'p7': '3740500010076', 'p8': '3740500010088', 'p9': '6110100010091', 'p10': '3740500010102', 'p11': '1730100010114', 'p12': '3740500010125', 'p13': '3740500010137'};
+
 const PATIENTS = [
   ['p1', 'MS-1001', 'Ayesha Bibi (demo)', 42, 'Female', '0301-5550142', 'Attock', 'ur', ['Diabetes'], 31, false, false, 'Imran (husband)'],
   ['p2', 'MS-1002', 'Muhammad Iqbal (demo)', 61, 'Male', '0333-5550388', 'Hazro', 'ur', ['Diabetes'], 28, true, false, 'Usman (son)'],
@@ -67,10 +70,10 @@ export function buildSeed() {
   const T = todayISO();
   const d = (n) => addDays(T, n);
   const now = new Date().toISOString();
-  const db = { version: 2, rules: structuredClone(DEFAULT_RULES), types: structuredClone(TYPES), patients: [], users: [], cases: [], notifications: [], audit: [] };
+  const db = { version: 3, rules: structuredClone(DEFAULT_RULES), types: structuredClone(TYPES), patients: [], users: [], cases: [], notifications: [], audit: [] };
 
   for (const [id, mrn, name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant] of PATIENTS) {
-    db.patients.push({ id, mrn, name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant, createdAt: now, updatedAt: now });
+    db.patients.push({ id, mrn, cnic: CNIC[id], name, age, gender, phone, city, language, comorbidities, bmi, smoker, previousNoShow, attendant, createdAt: now, updatedAt: now });
   }
   const mk = (id, o) => { const u = { id, password: DEMO_PASSWORD, active: true, approval: 'approved', patientId: null, createdAt: now, ...o }; db.users.push(u); return u; };
   const U = {

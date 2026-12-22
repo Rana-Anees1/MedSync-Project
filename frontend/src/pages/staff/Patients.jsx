@@ -8,6 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import { PageHeader, Panel, Button, DataTable, Pill } from '../../components/ui';
 import PatientForm from '../../components/case/PatientForm';
 import { IMAGES } from '../../assets/images';
+import { cnicDigits, maskCnic } from '../../utils/format';
 
 export default function Patients() {
   const { state } = useStore();
@@ -18,7 +19,8 @@ export default function Patients() {
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
   const canEdit = ['surgeon', 'coordinator'].includes(user.role);
-  const rows = state.patients.filter((p) => !q || `${p.name} ${p.mrn} ${p.phone}`.toLowerCase().includes(q.toLowerCase()));
+  const qd = cnicDigits(q);
+  const rows = state.patients.filter((p) => !q || `${p.name} ${p.mrn} ${p.phone}`.toLowerCase().includes(q.toLowerCase()) || (qd.length >= 4 && (p.cnic || '').includes(qd)));
 
   return (
     <>
@@ -26,13 +28,13 @@ export default function Patients() {
         <img src={IMAGES.reception} alt="" />
         <div>
           <h1>Patients</h1>
-          <p>Registered surgical patients and their procedure history. Search by name, MRN or mobile number.</p>
+          <p>Registered surgical patients and their procedure history. Search by name, MRN, CNIC or mobile number.</p>
         </div>
         {canEdit && <Button icon={UserPlus} onClick={() => setAdding(true)}>Register patient</Button>}
       </div>
       <Panel flush>
         <div className="toolbar">
-          <label className="search"><Search size={16} aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, MRN or mobile" aria-label="Search patients" /></label>
+          <label className="search"><Search size={16} aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, MRN, CNIC or mobile" aria-label="Search patients" /></label>
           <span className="small muted">{rows.length} of {state.patients.length} patients</span>
         </div>
         <DataTable
@@ -40,7 +42,7 @@ export default function Patients() {
           empty={q ? 'No patients match this search' : 'No patients registered yet'}
           onRowClick={(p) => navigate(`/patients/${p.id}`)}
           columns={[
-            { key: 'name', label: 'Patient', render: (p) => <><strong className="cell-title">{p.name}</strong><span className="cell-sub">{p.mrn}</span></> },
+            { key: 'name', label: 'Patient', render: (p) => <><strong className="cell-title">{p.name}</strong><span className="cell-sub">{p.mrn}{p.cnic ? ` · CNIC ${maskCnic(p.cnic)}` : ''}</span></> },
             { key: 'age', label: 'Age / gender', render: (p) => `${p.age} · ${p.gender}` },
             { key: 'phone', label: 'Mobile' },
             { key: 'cond', label: 'Conditions', render: (p) => (p.comorbidities.length ? p.comorbidities.join(', ') : <span className="muted">None</span>) },

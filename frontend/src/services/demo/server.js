@@ -21,6 +21,14 @@ const CLINICAL = ['surgeon', 'anaesthetist', 'coordinator'];
 const STAFF = ['admin', ...CLINICAL];
 const CANCEL_CATEGORIES = ['Patient preparation', 'Medical condition not optimised', 'Patient did not arrive', 'OT time / list overrun', 'Equipment or resources', 'Surgeon or staff unavailable'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const cnicDigits = (v = '') => String(v).replace(/\D/g, '');
+/** CNIC or B-Form number: 13 digits, unique across patients. */
+const checkCnic = (value, exceptId = null) => {
+  const d = cnicDigits(value);
+  assert(d.length === 13, 400, 'Enter the 13-digit CNIC or B-Form number (e.g. 37405-1234567-1)');
+  assert(!db.patients.some((x) => x.cnic === d && x.id !== exceptId), 409, 'A patient with this CNIC is already registered');
+  return d;
+};
 const files = new Map(); // uploaded files for this browser session (not saved)
 
 export class DemoError extends Error {
@@ -34,7 +42,7 @@ let db = null;
 function load() {
   if (db) return db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
-  if (!db || db.version !== 2) { db = buildSeed(); save(); }
+  if (!db || db.version !== 3) { db = buildSeed(); save(); }
   return db;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ } }
@@ -172,7 +180,8 @@ function route(me, method, seg, b, form, q, today) {
     if (M === 'GET' && !id) {
       allow(me, ...CLINICAL);
       const s = (q.q || '').toLowerCase();
-      return db.patients.filter((x) => !s || `${x.name} ${x.mrn} ${x.phone}`.toLowerCase().includes(s))
+      const sd = cnicDigits(s);
+      return db.patients.filter((x) => !s || `${x.name} ${x.mrn} ${x.phone}`.toLowerCase().includes(s) || (sd.length >= 4 && (x.cnic || '').includes(sd)))
         .sort((a, c) => a.name.localeCompare(c.name))
         .map((x) => ({ ...patientOut(x), procedureCount: db.cases.filter((c) => c.patientId === x.id).length }));
     }
@@ -181,8 +190,9 @@ function route(me, method, seg, b, form, q, today) {
       assert(b.name && b.name.trim(), 400, 'Enter the patient name');
       assert(Number(b.age) > 0 && Number(b.age) <= 120, 400, 'Enter age in years');
       assert(/^03\d{2}-?\d{7}$/.test(String(b.phone || '').trim()), 400, 'Use a mobile number like 0300-1234567');
+      const cnic = checkCnic(b.cnic);
       const max = Math.max(1000, ...db.patients.map((x) => Number((x.mrn.match(/^MS-(\d+)$/) || [])[1]) || 0));
-      const pt = { id: uid('pt'), mrn: `MS-${max + 1}`, name: b.name.trim(), age: Number(b.age), gender: b.gender || 'Other', phone: String(b.phone).trim(), city: b.city || '', language: b.language || 'ur', comorbidities: b.comorbidities || [], bmi: b.bmi, smoker: !!b.smoker, previousNoShow: !!b.previousNoShow, attendant: b.attendant || '', createdAt: now(), updatedAt: now() };
+      const pt = { id: uid('pt'), mrn: `MS-${max + 1}`, cnic, name: b.name.trim(), age: Number(b.age), gender: b.gender || 'Other', phone: String(b.phone).trim(), city: b.city || '', language: b.language || 'ur', comorbidities: b.comorbidities || [], bmi: b.bmi, smoker: !!b.smoker, previousNoShow: !!b.previousNoShow, attendant: b.attendant || '', createdAt: now(), updatedAt: now() };
       db.patients.push(pt); audit(me, 'Registered patient', `${pt.name} (${pt.mrn})`); return patientOut(pt);
     }
     const pt = patientById(id); assert(pt, 404, 'Patient not found');
@@ -194,6 +204,7 @@ function route(me, method, seg, b, form, q, today) {
     }
     if (M === 'PUT') {
       allow(me, 'surgeon', 'coordinator');
+      if (b.cnic !== undefined) pt.cnic = checkCnic(b.cnic, pt.id);
       ['name', 'age', 'gender', 'phone', 'city', 'language', 'comorbidities', 'bmi', 'smoker', 'previousNoShow', 'attendant'].forEach((k) => { if (b[k] !== undefined) pt[k] = b[k]; });
       pt.updatedAt = now(); audit(me, 'Updated patient', `${pt.name} (${pt.mrn})`); return patientOut(pt);
     }

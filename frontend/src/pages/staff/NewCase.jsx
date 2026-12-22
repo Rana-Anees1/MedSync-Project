@@ -7,11 +7,13 @@ import { useActions, useLookup } from '../../context/hooks';
 import { useToast } from '../../context/ToastContext';
 import { generatePlan } from '../../services/planGenerator';
 import { addDays, formatDate } from '../../utils/date';
+import { formatCnic, isCnic, cnicDigits } from '../../utils/format';
 import { COMORBIDITIES, OWNER_LABELS } from '../../config/constants';
 import { PageHeader, Panel, Field, Input, Select, Check, Button, Tabs, EmptyState } from '../../components/ui';
 
 const EMPTY_PATIENT = { 
   name: '', 
+  cnic: '', 
   age: '', 
   gender: 'Female', 
   phone: '', 
@@ -152,6 +154,7 @@ export default function NewCase() {
     if (mode === 'existing' && !patientId) err.patient = 'Choose a patient';
     if (mode === 'new') {
       if (!np.name.trim()) err.name = 'Enter the patient name';
+      if (!isCnic(np.cnic)) err.cnic = 'Enter the 13-digit CNIC or B-Form number';
       if (!(Number(np.age) > 0)) err.age = 'Enter age in years';
       if (!/^03\d{2}-?\d{7}$/.test(np.phone.trim())) err.phone = 'Use a mobile number like 0300-1234567';
     }
@@ -165,7 +168,7 @@ export default function NewCase() {
     
     // Create a new patient if in 'new' mode
     if (mode === 'new') {
-      const created = await actions.createPatient({ ...np, name: np.name.trim(), age: Number(np.age), bmi: Number(np.bmi) || undefined });
+      const created = await actions.createPatient({ ...np, cnic: cnicDigits(np.cnic), name: np.name.trim(), age: Number(np.age), bmi: Number(np.bmi) || undefined });
       pid = created?.id;
     }
     
@@ -192,6 +195,7 @@ export default function NewCase() {
             ) : (
               <div className="form-grid">
                 <Field label="Full name" error={errors.name} className="span-2">{(id) => <Input id={id} value={np.name} onChange={setP('name')} />}</Field>
+                <Field label="CNIC / B-Form number" error={errors.cnic} hint="13 digits. The patient signs in with this number." className="span-2">{(id) => <Input id={id} inputMode="numeric" value={np.cnic} onChange={(e) => setNp((p) => ({ ...p, cnic: formatCnic(e.target.value) }))} placeholder="37405-1234567-1" />}</Field>
                 <Field label="Age" error={errors.age}>{(id) => <Input id={id} type="number" min="1" value={np.age} onChange={setP('age')} />}</Field>
                 <Field label="Gender">{(id) => <Select id={id} value={np.gender} onChange={setP('gender')} options={['Female', 'Male']} />}</Field>
                 <Field label="Mobile number" error={errors.phone}>{(id) => <Input id={id} value={np.phone} onChange={setP('phone')} placeholder="0300-1234567" />}</Field>
