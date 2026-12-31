@@ -7,8 +7,10 @@ import { notFound, errorHandler } from './middleware/errors.js';
 import { todayISO } from './domain/date.js';
 import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
+import patientRoutes from './routes/patients.js';
+import procedureTypeRoutes from './routes/procedureTypes.js';
 
-/** Temporary version: only the routes built so far (auth, users). The final version comes in a later commit. */
+/** Temporary version: only the routes built so far (auth, users, patients, procedureTypes). The final version comes in a later commit. */
 export function createApp() {
   const app = express();
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -19,6 +21,8 @@ export function createApp() {
   app.get('/api/health', (_req, res) => res.json({ success: true, data: { status: 'ok', today: todayISO(), time: new Date().toISOString() } }));
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
+  app.use('/api/patients', patientRoutes);
+  app.use('/api/procedure-types', procedureTypeRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;
