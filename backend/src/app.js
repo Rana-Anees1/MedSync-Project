@@ -11,8 +11,10 @@ import patientRoutes from './routes/patients.js';
 import procedureTypeRoutes from './routes/procedureTypes.js';
 import procedureRoutes from './routes/procedures.js';
 import readinessRoutes from './routes/readiness.js';
+import notificationRoutes from './routes/notifications.js';
+import analyticsRoutes from './routes/analytics.js';
 
-/** Temporary version: only the routes built so far (auth, users, patients, procedureTypes, procedures, readiness). The final version comes in a later commit. */
+/** Temporary version: only the routes built so far (auth, users, patients, procedureTypes, procedures, readiness, notifications, analytics). The final version comes in a later commit. */
 export function createApp() {
   const app = express();
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -27,6 +29,8 @@ export function createApp() {
   app.use('/api/procedure-types', procedureTypeRoutes);
   app.use('/api/procedures', procedureRoutes);
   app.use('/api/readiness', readinessRoutes);
+  app.use('/api/notifications', notificationRoutes);
+  app.use('/api/analytics', analyticsRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;
