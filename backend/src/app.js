@@ -5,8 +5,10 @@ import morgan from 'morgan';
 import { env } from './config/env.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 import { todayISO } from './domain/date.js';
+import authRoutes from './routes/auth.js';
+import userRoutes from './routes/users.js';
 
-/** Temporary version: only the routes built so far (health check). The final version comes in a later commit. */
+/** Temporary version: only the routes built so far (auth, users). The final version comes in a later commit. */
 export function createApp() {
   const app = express();
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -15,6 +17,8 @@ export function createApp() {
   if (env.nodeEnv !== 'test') app.use(morgan('dev'));
 
   app.get('/api/health', (_req, res) => res.json({ success: true, data: { status: 'ok', today: todayISO(), time: new Date().toISOString() } }));
+  app.use('/api/auth', authRoutes);
+  app.use('/api/users', userRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;
