@@ -15,8 +15,8 @@ import recoveryRoutes from './routes/recovery.js';
 import notificationRoutes from './routes/notifications.js';
 import analyticsRoutes from './routes/analytics.js';
 import adminRoutes from './routes/admin.js';
+import fileRoutes from './routes/files.js';
 
-/** Temporary version: only the routes built so far (auth, users, patients, procedureTypes, procedures, readiness, notifications, analytics, admin, recovery). The final version comes in a later commit. */
 export function createApp() {
   const app = express();
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -34,6 +34,7 @@ export function createApp() {
   app.use('/api/recovery', recoveryRoutes);
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/files', fileRoutes);
   app.use('/api', adminRoutes);
   app.use(notFound);
   app.use(errorHandler);
